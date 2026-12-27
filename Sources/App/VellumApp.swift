@@ -290,6 +290,10 @@ struct VellumApp: App {
   @State private var updateController = UpdateController.shared
   @Environment(\.openWindow) private var openWindow
 
+  private var isRunningTests: Bool {
+    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+  }
+
   var body: some Scene {
     WindowGroup(id: "document") {
       DocumentWindowView(appState: appState)
@@ -300,7 +304,11 @@ struct VellumApp: App {
       VellumCommands(appState: appState, updateController: updateController)
     }
 
-    MenuBarExtra("Vellum", systemImage: "doc.richtext", isInserted: $appState.showMenuBarExtra) {
+    MenuBarExtra(
+      "Vellum",
+      systemImage: "doc.richtext",
+      isInserted: isRunningTests ? .constant(false) : $appState.showMenuBarExtra
+    ) {
       Button("Render Clipboard") {
         appState.queueClipboard()
         NSApp.activate(ignoringOtherApps: true)

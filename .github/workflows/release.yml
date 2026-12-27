@@ -105,8 +105,37 @@ jobs:
           xcodebuild \
             -project Vellum.xcodeproj \
             -scheme Vellum \
+            -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath build/DerivedData \
+            -parallel-testing-enabled NO \
+            ENABLE_DEBUG_DYLIB=NO \
             test
+
+      - name: Collect test failure diagnostics
+        if: failure()
+        run: |
+          echo "=== DiagnosticReports (Vellum*) ==="
+          ls -lt ~/Library/Logs/DiagnosticReports/Vellum* 2>/dev/null || echo "None found"
+          LATEST_CRASH="$(ls -t ~/Library/Logs/DiagnosticReports/Vellum* 2>/dev/null | head -n 1 || true)"
+          if [[ -n "$LATEST_CRASH" ]]; then
+            echo "--- $LATEST_CRASH ---"
+            cat "$LATEST_CRASH" | head -n 150
+          fi
+          echo "=== xcresult summary ==="
+          LATEST_XCRESULT="$(ls -td build/DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -n 1 || true)"
+          if [[ -n "$LATEST_XCRESULT" ]]; then
+            xcrun xcresulttool get test-results summary --path "$LATEST_XCRESULT" || true
+          else
+            echo "No .xcresult found"
+          fi
+
+      - name: Upload test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ steps.meta.outputs.version }}
+          path: build/DerivedData/Logs/Test
+          if-no-files-found: ignore
 
       - name: Configure Apple Developer ID signing keychain
         id: signing
