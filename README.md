@@ -114,13 +114,25 @@ Read-only zero-kernel Jupyter notebooks, AI chat/eval trajectory inspection with
 | `⌘=` / `⌘-` / `⌘0` | Zoom in / out / reset & fit |
 | `⌘P` | Print |
 
-## Quick Start
+## Installation
+
+### Download from GitHub Releases
+Download the latest `Vellum-<version>.dmg` from [GitHub Releases](https://github.com/emre-t808/vellum/releases), drag **Vellum.app** into **Applications**, and install the CLI via **File → Install 'vellum' CLI…**. Official releases include **Sparkle 2** automatic updates (**Vellum → Check for Updates…**).
+
+### Homebrew Cask
+```bash
+brew install --cask emre-t808/tap/vellum
+```
+
+### Build from Source
 
 ```bash
 brew install xcodegen plantuml graphviz   # optional: brew install d2
 bash scripts/setup-vendor.sh             # vendors marked, mermaid, hljs, katex, dompurify, vega, plantuml.jar
 bash scripts/install-app.sh              # builds Release Vellum.app, installs to /Applications & links `vellum` CLI
 ```
+
+For packaging `.dmg` releases, Sparkle EdDSA signing, and Homebrew Cask publishing, see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Tests
 

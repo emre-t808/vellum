@@ -1,0 +1,309 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v2.0.1)"
+        required: true
+        type: string
+      build_number:
+        description: "Optional CFBundleVersion override (defaults to MAJOR*10000 + MINOR*100 + PATCH)"
+        required: false
+        default: ""
+        type: string
+      prerelease:
+        description: "Mark GitHub Release as prerelease"
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: "Build & package without publishing GitHub Release or updating tap"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, Package & Release
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="$INPUT_TAG"
+            IS_PRERELEASE="$INPUT_PRERELEASE"
+            DRY_RUN="$INPUT_DRY_RUN"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            if [[ "$TAG" == *"-"* ]]; then
+              IS_PRERELEASE="true"
+            else
+              IS_PRERELEASE="false"
+            fi
+            DRY_RUN="false"
+          fi
+
+          VERSION="${TAG#v}"
+          BASE_VERSION="${VERSION%%-*}"
+
+          if [[ -n "$INPUT_BUILD_NUMBER" ]]; then
+            BUILD_NUMBER="$INPUT_BUILD_NUMBER"
+          elif [[ "$BASE_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            MAJOR=$((10#${BASH_REMATCH[1]}))
+            MINOR=$((10#${BASH_REMATCH[2]}))
+            PATCH=$((10#${BASH_REMATCH[3]}))
+            BUILD_NUMBER=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          else
+            BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          echo "dmg_name=Vellum-${VERSION}.dmg" >> "$GITHUB_OUTPUT"
+
+          echo "Release tag=$TAG version=$VERSION build=$BUILD_NUMBER prerelease=$IS_PRERELEASE dry_run=$DRY_RUN"
+
+      - name: Install build dependencies
+        run: |
+          brew install xcodegen plantuml graphviz create-dmg
+
+      - name: Vendor web & PlantUML assets
+        run: bash scripts/setup-vendor.sh
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Run unit tests
+        run: |
+          xcodebuild \
+            -project Vellum.xcodeproj \
+            -scheme Vellum \
+            -derivedDataPath build/DerivedData \
+            test
+
+      - name: Configure Apple Developer ID signing keychain
+        id: signing
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+        run: |
+          if [[ -n "$APPLE_CERTIFICATE_P12_BASE64" && -n "$APPLE_CERTIFICATE_PASSWORD" && -n "$APPLE_SIGNING_IDENTITY" ]]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/vellum-signing.keychain-db"
+            KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+            CERT_PATH="$RUNNER_TEMP/vellum-cert.p12"
+
+            printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$CERT_PATH"
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+            rm -f "$CERT_PATH"
+
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "keychain_path=$KEYCHAIN_PATH" >> "$GITHUB_OUTPUT"
+            echo "Developer ID signing enabled."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Developer ID secrets not configured — building ad-hoc signed bundle."
+          fi
+
+      - name: Build universal Release Vellum.app
+        env:
+          UNIVERSAL: "1"
+          MARKETING_VERSION: ${{ steps.meta.outputs.version }}
+          CURRENT_PROJECT_VERSION: ${{ steps.meta.outputs.build_number }}
+          SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY }}
+          SIGN_IDENTITY: ${{ steps.signing.outputs.enabled == 'true' && secrets.APPLE_SIGNING_IDENTITY || '-' }}
+          DEVELOPMENT_TEAM: ${{ steps.signing.outputs.enabled == 'true' && secrets.APPLE_DEVELOPMENT_TEAM || '' }}
+        run: bash scripts/build-app.sh
+
+      - name: Package DMG
+        env:
+          SIGN_IDENTITY: ${{ steps.signing.outputs.enabled == 'true' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+        run: |
+          DMG_ARGS=(
+            --skip-build
+            --require-create-dmg
+            --version "${{ steps.meta.outputs.version }}"
+            --output "build/dist/${{ steps.meta.outputs.dmg_name }}"
+          )
+          if [[ -n "$SIGN_IDENTITY" ]]; then
+            DMG_ARGS+=(--sign-identity "$SIGN_IDENTITY")
+          fi
+          bash scripts/package-dmg.sh "${DMG_ARGS[@]}"
+
+      - name: Notarize and staple DMG
+        id: notarize
+        env:
+          APPLE_NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_APPLE_ID }}
+          APPLE_NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
+          APPLE_NOTARY_APP_PASSWORD: ${{ secrets.APPLE_NOTARY_APP_PASSWORD }}
+        run: |
+          DMG_PATH="build/dist/${{ steps.meta.outputs.dmg_name }}"
+          if [[ "${{ steps.signing.outputs.enabled }}" == "true" && -n "$APPLE_NOTARY_APPLE_ID" && -n "$APPLE_NOTARY_TEAM_ID" && -n "$APPLE_NOTARY_APP_PASSWORD" ]]; then
+            xcrun notarytool submit "$DMG_PATH" \
+              --apple-id "$APPLE_NOTARY_APPLE_ID" \
+              --team-id "$APPLE_NOTARY_TEAM_ID" \
+              --password "$APPLE_NOTARY_APP_PASSWORD" \
+              --wait
+            xcrun stapler staple "$DMG_PATH"
+            xcrun stapler validate "$DMG_PATH"
+            # Refresh checksum after stapling modifies the DMG.
+            SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
+            printf "%s  %s\n" "$SHA256" "$(basename "$DMG_PATH")" > "${DMG_PATH}.sha256"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping notarization (Developer ID / notarization secrets not configured)."
+          fi
+
+      - name: Generate Sparkle appcast.xml
+        id: appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          if [[ -n "$SPARKLE_PRIVATE_KEY" ]]; then
+            KEY_FILE="$RUNNER_TEMP/sparkle_ed_key"
+            printf '%s' "$SPARKLE_PRIVATE_KEY" > "$KEY_FILE"
+            chmod 600 "$KEY_FILE"
+            bash scripts/generate-appcast.sh \
+              --dmg "build/dist/${{ steps.meta.outputs.dmg_name }}" \
+              --tag "${{ steps.meta.outputs.tag }}" \
+              --repo "${{ github.repository }}" \
+              --key-file "$KEY_FILE" \
+              --output "build/dist/appcast.xml"
+            rm -f "$KEY_FILE"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping appcast generation (SPARKLE_PRIVATE_KEY secret not configured)."
+          fi
+
+      - name: Render Homebrew Cask
+        run: |
+          bash scripts/render-cask.sh \
+            --version "${{ steps.meta.outputs.version }}" \
+            --sha256-file "build/dist/${{ steps.meta.outputs.dmg_name }}.sha256" \
+            --output "build/dist/vellum.rb"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vellum-${{ steps.meta.outputs.version }}
+          path: |
+            build/dist/${{ steps.meta.outputs.dmg_name }}
+            build/dist/${{ steps.meta.outputs.dmg_name }}.sha256
+            build/dist/vellum.rb
+            build/dist/appcast.xml
+          if-no-files-found: warn
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          ASSETS=(
+            "build/dist/${{ steps.meta.outputs.dmg_name }}"
+            "build/dist/${{ steps.meta.outputs.dmg_name }}.sha256"
+            "build/dist/vellum.rb"
+          )
+          if [[ -f "build/dist/appcast.xml" ]]; then
+            ASSETS+=("build/dist/appcast.xml")
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            CREATE_ARGS=("$TAG" "${ASSETS[@]}" --title "Vellum ${{ steps.meta.outputs.version }}" --generate-notes)
+            if [[ "${{ steps.meta.outputs.prerelease }}" == "true" ]]; then
+              CREATE_ARGS+=(--prerelease)
+            fi
+            gh release create "${CREATE_ARGS[@]}"
+          fi
+
+      - name: Update Homebrew Tap
+        if: steps.meta.outputs.dry_run != 'true' && steps.meta.outputs.prerelease != 'true'
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'emre-t808/homebrew-tap' }}
+        run: |
+          if [[ -z "$HOMEBREW_TAP_TOKEN" ]]; then
+            echo "Skipping Homebrew tap update (HOMEBREW_TAP_TOKEN secret not configured)."
+            exit 0
+          fi
+          TAP_DIR="$RUNNER_TEMP/homebrew-tap"
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${HOMEBREW_TAP_REPO}.git" "$TAP_DIR"
+          mkdir -p "$TAP_DIR/Casks"
+          cp "build/dist/vellum.rb" "$TAP_DIR/Casks/vellum.rb"
+          cd "$TAP_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- Casks/vellum.rb; then
+            git add Casks/vellum.rb
+            git commit -m "vellum ${{ steps.meta.outputs.version }}"
+            git push origin HEAD
+          else
+            echo "Homebrew tap cask is already up to date."
+          fi
+
+      - name: Write release summary
+        run: |
+          SHA256="$(awk '{print $1}' "build/dist/${{ steps.meta.outputs.dmg_name }}.sha256")"
+          {
+            echo "## Vellum ${{ steps.meta.outputs.version }} (Build ${{ steps.meta.outputs.build_number }})"
+            echo ""
+            echo "| Check | Status |"
+            echo "| :--- | :--- |"
+            echo "| Tag | \`${{ steps.meta.outputs.tag }}\` |"
+            echo "| Developer ID Signing | \`${{ steps.signing.outputs.enabled }}\` |"
+            echo "| Notarization & Stapling | \`${{ steps.notarize.outputs.enabled }}\` |"
+            echo "| Sparkle Appcast | \`${{ steps.appcast.outputs.enabled }}\` |"
+            echo "| Dry Run | \`${{ steps.meta.outputs.dry_run }}\` |"
+            echo "| DMG SHA-256 | \`${SHA256}\` |"
+            echo ""
+            echo "### Rendered Homebrew Cask"
+            echo ""
+            echo '```ruby'
+            cat build/dist/vellum.rb
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/sparkle_ed_key" "$RUNNER_TEMP/vellum-cert.p12"
+          if [[ -n "${{ steps.signing.outputs.keychain_path }}" && -f "${{ steps.signing.outputs.keychain_path }}" ]]; then
+            security delete-keychain "${{ steps.signing.outputs.keychain_path }}" || true
+          fi

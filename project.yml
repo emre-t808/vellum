@@ -4,10 +4,18 @@ options:
   deploymentTarget:
     macOS: "14.0"
   xcodeVersion: "16.0"
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.6.0"
 settings:
   base:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "2"
+    SPARKLE_FEED_URL: "https://github.com/emre-t808/vellum/releases/latest/download/appcast.xml"
+    SPARKLE_PUBLIC_ED_KEY: "eTsxkfc8tEIIXTedSbdwNMPspiMjLpP6cCDXTIQdY5g="
     ENABLE_APP_SANDBOX: "NO"
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGNING_REQUIRED: "NO"
@@ -33,6 +41,8 @@ targets:
         type: folder
         buildPhase: resources
     dependencies:
+      - package: Sparkle
+        product: Sparkle
       - target: VellumQuickLook
         embed: true
       - target: vellum-cli
@@ -44,7 +54,12 @@ targets:
             mkdir -p "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS"
             cp "${BUILT_PRODUCTS_DIR}/vellum-cli" "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
             chmod +x "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
-            codesign --force --sign - "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
+            SIGN_ID="${EXPANDED_CODE_SIGN_IDENTITY:--}"
+            if [ -z "$SIGN_ID" ] || [ "$SIGN_ID" = "-" ]; then
+              codesign --force --sign - "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
+            else
+              codesign --force --options runtime --timestamp --sign "$SIGN_ID" "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
+            fi
           fi
         basedOnDependencyAnalysis: false
     settings:
@@ -56,6 +71,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         COMBINE_HIDPI_IMAGES: "YES"
         ENABLE_HARDENED_RUNTIME: "NO"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
   VellumQuickLook:
     type: app-extension
     platform: macOS

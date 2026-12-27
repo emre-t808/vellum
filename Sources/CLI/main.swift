@@ -1,6 +1,21 @@
 import Foundation
 
-private let version = "2.0.0"
+private func resolveVersion() -> String {
+  let executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+  let infoPlistURL = executableURL
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .appendingPathComponent("Info.plist")
+  if let dict = NSDictionary(contentsOf: infoPlistURL),
+    let bundleVersion = dict["CFBundleShortVersionString"] as? String,
+    !bundleVersion.isEmpty
+  {
+    return bundleVersion
+  }
+  return "2.0.0"
+}
+
+private let version = resolveVersion()
 
 private func printHelp() {
   let text = """

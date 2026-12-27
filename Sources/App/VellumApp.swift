@@ -25,9 +25,20 @@ struct DocumentWindowView: View {
 struct VellumCommands: Commands {
   @FocusedValue(\.activeDocument) private var activeDocument
   @Bindable var appState: AppState
+  @Bindable var updateController: UpdateController
   @Environment(\.openWindow) private var openWindow
 
   var body: some Commands {
+    CommandGroup(after: .appInfo) {
+      Button("Check for Updates…") {
+        updateController.checkForUpdates()
+      }
+      .disabled(!updateController.canCheckForUpdates)
+
+      Toggle("Automatically Check for Updates", isOn: $updateController.automaticallyChecksForUpdates)
+        .disabled(!updateController.isConfigured)
+    }
+
     CommandGroup(replacing: .newItem) {
       Button("New Window") {
         openWindow(id: "document")
@@ -276,6 +287,7 @@ struct VellumCommands: Commands {
 struct VellumApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   @State private var appState = AppState.shared
+  @State private var updateController = UpdateController.shared
   @Environment(\.openWindow) private var openWindow
 
   var body: some Scene {
@@ -285,7 +297,7 @@ struct VellumApp: App {
     .defaultSize(width: 1020, height: 760)
     .windowToolbarStyle(.unifiedCompact(showsTitle: true))
     .commands {
-      VellumCommands(appState: appState)
+      VellumCommands(appState: appState, updateController: updateController)
     }
 
     MenuBarExtra("Vellum", systemImage: "doc.richtext", isInserted: $appState.showMenuBarExtra) {
@@ -309,6 +321,11 @@ struct VellumApp: App {
         }
       }
       Divider()
+      Button("Check for Updates…") {
+        NSApp.activate(ignoringOtherApps: true)
+        updateController.checkForUpdates()
+      }
+      .disabled(!updateController.canCheckForUpdates)
       Button("Quit Vellum") {
         NSApp.terminate(nil)
       }
