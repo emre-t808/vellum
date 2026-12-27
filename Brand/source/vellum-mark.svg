@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Vellum">
+  <rect width="1024" height="1024" fill="#F5EDE1"/>
+  <polygon points="205,255 371,255 596,767 428,767" fill="#DF6337"/>
+  <polygon points="653,255 819,255 596,767 428,767" fill="#2A332D"/>
+  <polygon points="512,576 596,767 428,767" fill="#E1A940"/>
+</svg>

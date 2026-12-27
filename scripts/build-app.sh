@@ -11,8 +11,8 @@ if [[ ! -f "Resources/Web/vendor/mermaid.min.js" || ! -f "Resources/Vendor/plant
 fi
 
 if [[ ! -f "Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png" ]]; then
-  echo "Generating app icon..."
-  swift "$SCRIPT_DIR/generate-icon.swift"
+  echo "Generating app icon and brand assets..."
+  swift "$SCRIPT_DIR/generate-brand-assets.swift"
 fi
 
 if ! command -v xcodegen >/dev/null 2>&1; then
