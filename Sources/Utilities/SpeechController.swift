@@ -10,13 +10,22 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
   var rate: Float = AVSpeechUtteranceDefaultSpeechRate
   var currentBlockIndex: Int?
 
-  private let synthesizer = AVSpeechSynthesizer()
+  private var synthesizer: AVSpeechSynthesizer?
   private var blocks: [String] = []
   private var onBlockChange: ((Int?) -> Void)?
 
   override init() {
     super.init()
-    synthesizer.delegate = self
+  }
+
+  private func ensureSynthesizer() -> AVSpeechSynthesizer {
+    if let synthesizer {
+      return synthesizer
+    }
+    let created = AVSpeechSynthesizer()
+    created.delegate = self
+    synthesizer = created
+    return created
   }
 
   func start(blocks: [String], onBlockChange: @escaping (Int?) -> Void) {
@@ -33,16 +42,16 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
   func togglePause() {
     guard isSpeaking else { return }
     if isPaused {
-      synthesizer.continueSpeaking()
+      synthesizer?.continueSpeaking()
       isPaused = false
     } else {
-      synthesizer.pauseSpeaking(at: .word)
+      synthesizer?.pauseSpeaking(at: .word)
       isPaused = true
     }
   }
 
   func stop() {
-    synthesizer.stopSpeaking(at: .immediate)
+    synthesizer?.stopSpeaking(at: .immediate)
     isSpeaking = false
     isPaused = false
     currentBlockIndex = nil
@@ -63,7 +72,7 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     onBlockChange?(index)
     let utterance = AVSpeechUtterance(string: blocks[index])
     utterance.rate = rate
-    synthesizer.speak(utterance)
+    ensureSynthesizer().speak(utterance)
   }
 
   nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
