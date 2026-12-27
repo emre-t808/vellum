@@ -175,17 +175,7 @@ final class ScreenshotCaptureTests: XCTestCase {
     let config = WKSnapshotConfiguration()
     config.rect = NSRect(origin: .zero, size: logicalSize)
     config.snapshotWidth = NSNumber(value: Int(logicalSize.width * 2))
-    return try await withCheckedThrowingContinuation { cont in
-      webView.takeSnapshot(with: config) { image, error in
-        if let error {
-          cont.resume(throwing: error)
-        } else if let image {
-          cont.resume(returning: image)
-        } else {
-          cont.resume(throwing: NSError(domain: "VellumCapture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Nil snapshot"]))
-        }
-      }
-    }
+    return try await webView.takeSnapshot(configuration: config)
   }
 
   private func renderSwiftUIView<V: View>(_ view: V, size: NSSize, isDark: Bool) async throws -> NSImage {
