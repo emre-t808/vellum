@@ -12,8 +12,8 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
-    MARKETING_VERSION: "2.0.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "2.0.1"
+    CURRENT_PROJECT_VERSION: "20001"
     SPARKLE_FEED_URL: "https://github.com/emre-t808/vellum/releases/latest/download/appcast.xml"
     SPARKLE_PUBLIC_ED_KEY: "eTsxkfc8tEIIXTedSbdwNMPspiMjLpP6cCDXTIQdY5g="
     ENABLE_APP_SANDBOX: "NO"

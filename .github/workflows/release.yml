@@ -292,17 +292,19 @@ jobs:
             echo "Skipping Homebrew tap update (HOMEBREW_TAP_TOKEN secret not configured)."
             exit 0
           fi
+          CLEAN_TOKEN="$(printf '%s' "$HOMEBREW_TAP_TOKEN" | tr -d '[:space:]')"
+          AUTH_HEADER="Authorization: Basic $(printf 'x-access-token:%s' "$CLEAN_TOKEN" | base64 | tr -d '\n')"
           TAP_DIR="$RUNNER_TEMP/homebrew-tap"
-          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${HOMEBREW_TAP_REPO}.git" "$TAP_DIR"
+          git -c http.extraheader="$AUTH_HEADER" clone "https://github.com/${HOMEBREW_TAP_REPO}.git" "$TAP_DIR"
           mkdir -p "$TAP_DIR/Casks"
           cp "build/dist/vellum.rb" "$TAP_DIR/Casks/vellum.rb"
           cd "$TAP_DIR"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- Casks/vellum.rb; then
+          if [[ -n "$(git status --porcelain -- Casks/vellum.rb)" ]]; then
             git add Casks/vellum.rb
             git commit -m "vellum ${{ steps.meta.outputs.version }}"
-            git push origin HEAD
+            git -c http.extraheader="$AUTH_HEADER" push origin HEAD
           else
             echo "Homebrew tap cask is already up to date."
           fi
