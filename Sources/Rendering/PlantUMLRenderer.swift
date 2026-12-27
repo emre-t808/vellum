@@ -1,31 +1,40 @@
-import CryptoKit
 import Foundation
 
-struct PlantUMLRenderResult: Sendable {
-  let svg: String?
-  let errorMessage: String?
-  let source: String
-  let fromCache: Bool
-}
+typealias PlantUMLRenderResult = DiagramRenderResult
 
 actor PlantUMLRenderer {
   static let shared = PlantUMLRenderer()
 
-  private var cache: [String: PlantUMLRenderResult] = [:]
+  private var cache: [String: String] = [:]
 
   func clearCache() {
+    cache.removeAll()
+    DiagramCache.clearDiskCache()
+  }
+
+  func clearMemoryCacheOnly() {
     cache.removeAll()
   }
 
   func render(source: String, isDarkMode: Bool) async -> PlantUMLRenderResult {
     let dotURL = RuntimeLocator.findGraphvizDot()
     let normalized = PlantUMLNormalizer.normalize(source, useSmetana: dotURL == nil)
-    let cacheKey = Self.hashKey(normalized: normalized, isDarkMode: isDarkMode)
+    let cacheKey = DiagramCache.hashKey(engine: "plantuml", isDarkMode: isDarkMode, source: normalized)
 
-    if let cached = cache[cacheKey] {
+    if let cachedSVG = cache[cacheKey] {
       return PlantUMLRenderResult(
-        svg: cached.svg,
-        errorMessage: cached.errorMessage,
+        svg: cachedSVG,
+        errorMessage: nil,
+        source: source,
+        fromCache: true
+      )
+    }
+
+    if let diskSVG = DiagramCache.readSVG(forKey: cacheKey) {
+      cache[cacheKey] = diskSVG
+      return PlantUMLRenderResult(
+        svg: diskSVG,
+        errorMessage: nil,
         source: source,
         fromCache: true
       )
@@ -58,8 +67,9 @@ actor PlantUMLRenderer {
       isDarkMode: isDarkMode
     )
 
-    if result.svg != nil {
-      cache[cacheKey] = result
+    if let svg = result.svg {
+      cache[cacheKey] = svg
+      DiagramCache.writeSVG(svg, forKey: cacheKey)
     }
     return result
   }
@@ -96,12 +106,6 @@ actor PlantUMLRenderer {
     }
 
     return results
-  }
-
-  private static func hashKey(normalized: String, isDarkMode: Bool) -> String {
-    let payload = "\(isDarkMode ? "dark" : "light")|\(normalized)"
-    let digest = SHA256.hash(data: Data(payload.utf8))
-    return digest.map { String(format: "%02x", $0) }.joined()
   }
 
   private static func executePlantUML(
@@ -199,7 +203,7 @@ actor PlantUMLRenderer {
     let stderrText = String(data: errorBox.data, encoding: .utf8)?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
-    if process.terminationStatus == 0, let svg = extractSVG(from: stdoutText) {
+    if process.terminationStatus == 0, let svg = DiagramCache.extractSVG(from: stdoutText) {
       return PlantUMLRenderResult(svg: svg, errorMessage: nil, source: originalSource, fromCache: false)
     }
 
@@ -213,16 +217,6 @@ actor PlantUMLRenderer {
     }
 
     return PlantUMLRenderResult(svg: nil, errorMessage: message, source: originalSource, fromCache: false)
-  }
-
-  private static func extractSVG(from text: String) -> String? {
-    guard let start = text.range(of: "<svg"),
-      let end = text.range(of: "</svg>", options: .backwards),
-      start.lowerBound < end.upperBound
-    else {
-      return nil
-    }
-    return String(text[start.lowerBound..<end.upperBound])
   }
 
   private static func extractSVGErrorMessage(from text: String) -> String? {

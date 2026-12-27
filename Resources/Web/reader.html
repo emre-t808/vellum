@@ -6,23 +6,58 @@
   <base href="vellum://local/__doc__/" />
   <title>Vellum</title>
   <link id="vellum-hljs-theme" rel="stylesheet" href="vellum://local/__app__/vendor/github.min.css" />
+  <link rel="stylesheet" href="vellum://local/__app__/vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="vellum://local/__app__/reader.css" />
 </head>
-<body data-theme="light" data-mode="markdown">
+<body data-theme="light" data-mode="markdown" data-typography="sans" data-hide-code="false" data-stage-bg="grid">
+  <div id="vellum-progress-bar" class="vellum-progress-bar" hidden>
+    <div id="vellum-progress-fill" class="vellum-progress-fill"></div>
+  </div>
+
+  <div id="vellum-study-bar" class="vellum-study-bar" hidden>
+    <span class="vellum-study-badge">STUDY MODE</span>
+    <span id="vellum-study-stats" class="vellum-study-stats">0 / 0 revealed</span>
+    <div class="vellum-study-actions">
+      <button type="button" data-study-action="reveal-all">Reveal All</button>
+      <button type="button" data-study-action="hide-all">Mask All</button>
+      <button type="button" data-study-action="export-anki">Export Anki TSV</button>
+      <button type="button" data-study-action="exit">Done</button>
+    </div>
+  </div>
+
   <main id="vellum-root" class="vellum-root">
     <div id="vellum-frontmatter" class="vellum-frontmatter" hidden></div>
     <article id="vellum-article" class="vellum-article"></article>
     <div id="vellum-stage" class="vellum-stage" hidden>
       <div id="vellum-stage-inner" class="vellum-stage-inner"></div>
+      <div id="vellum-stage-meta" class="vellum-stage-meta" hidden></div>
       <div id="vellum-stage-hud" class="vellum-stage-hud">
         <button type="button" data-stage-action="zoom-out" title="Zoom Out">−</button>
         <span id="vellum-stage-zoom" class="vellum-stage-zoom">100%</span>
         <button type="button" data-stage-action="zoom-in" title="Zoom In">+</button>
         <button type="button" data-stage-action="fit" title="Fit to Window">Fit</button>
+        <button type="button" id="vellum-stage-bg-btn" data-stage-action="cycle-bg" title="Switch Background (Grid / Light / Dark / Checker)">Grid</button>
         <button type="button" data-stage-action="copy" title="Copy SVG">Copy</button>
+        <button type="button" data-stage-action="copy-png" title="Copy 2x PNG">PNG</button>
+        <button type="button" data-stage-action="save" title="Save Diagram">Save</button>
       </div>
     </div>
   </main>
+
+  <div id="vellum-slides" class="vellum-slides" hidden>
+    <div class="vellum-slides-stage">
+      <div id="vellum-slide-content" class="vellum-slide-content vellum-article"></div>
+    </div>
+    <div class="vellum-slides-hud">
+      <button type="button" data-slide-action="prev" title="Previous Slide (←)">‹</button>
+      <span id="vellum-slide-counter" class="vellum-stage-zoom">1 / 1</span>
+      <button type="button" data-slide-action="next" title="Next Slide (→ / Space)">›</button>
+      <button type="button" data-slide-action="exit" title="Exit Presentation (Esc)">Exit</button>
+    </div>
+    <div class="vellum-slides-progress">
+      <div id="vellum-slides-progress-fill" class="vellum-slides-progress-fill"></div>
+    </div>
+  </div>
 
   <div id="vellum-lightbox" class="vellum-lightbox" hidden>
     <div class="vellum-lightbox-backdrop" data-lightbox-close></div>
@@ -35,6 +70,8 @@
           <button type="button" data-lightbox-action="zoom-in" title="Zoom In">+</button>
           <button type="button" data-lightbox-action="fit" title="Fit">Fit</button>
           <button type="button" data-lightbox-action="copy" title="Copy SVG">Copy SVG</button>
+          <button type="button" data-lightbox-action="copy-png" title="Copy 2x PNG">Copy PNG</button>
+          <button type="button" data-lightbox-action="save" title="Save">Save</button>
           <button type="button" data-lightbox-close title="Close (Esc)">✕</button>
         </div>
       </div>
@@ -46,9 +83,14 @@
 
   <div id="vellum-toast" class="vellum-toast" hidden></div>
 
+  <script src="vellum://local/__app__/vendor/purify.min.js"></script>
   <script src="vellum://local/__app__/vendor/marked.umd.js"></script>
   <script src="vellum://local/__app__/vendor/highlight.min.js"></script>
+  <script src="vellum://local/__app__/vendor/katex/katex.min.js"></script>
   <script src="vellum://local/__app__/vendor/mermaid.min.js"></script>
+  <script src="vellum://local/__app__/vendor/vega.min.js"></script>
+  <script src="vellum://local/__app__/vendor/vega-lite.min.js"></script>
+  <script src="vellum://local/__app__/vendor/vega-embed.min.js"></script>
   <script src="vellum://local/__app__/reader.js"></script>
 </body>
 </html>

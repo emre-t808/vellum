@@ -4,6 +4,7 @@ struct WelcomeView: View {
   let isTargeted: Bool
   let recentFiles: [URL]
   let onOpenFile: () -> Void
+  let onRenderClipboard: () -> Void
   let onOpenURL: (URL) -> Void
   let onOpenShowcase: () -> Void
 
@@ -32,7 +33,7 @@ struct WelcomeView: View {
             .font(.system(size: 20, weight: .semibold))
             .tracking(-0.3)
 
-          Text("Markdown · HTML · Mermaid · UML")
+          Text("Markdown · LaTeX · Diagrams · Notebooks · Data")
             .font(.system(size: 13))
             .foregroundStyle(.secondary)
         }
@@ -44,6 +45,10 @@ struct WelcomeView: View {
             .keyboardShortcut("o", modifiers: .command)
 
           Button("Open Showcase", action: onOpenShowcase)
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+
+          Button("Render Clipboard", action: onRenderClipboard)
             .buttonStyle(.bordered)
             .controlSize(.large)
         }

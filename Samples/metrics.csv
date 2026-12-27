@@ -1,0 +1,5 @@
+Model,Accuracy,Latency_ms,Cost_per_1M
+Vellum-Small,0.89,42,0.15
+Vellum-Medium,0.93,95,0.60
+Vellum-Large,0.96,184,2.50
+Baseline-Legacy,0.81,310,3.00

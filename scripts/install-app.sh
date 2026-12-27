@@ -19,4 +19,14 @@ codesign --verify --deep --strict "$DEST_APP"
 echo "Registering with LaunchServices..."
 /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R -trusted "$DEST_APP"
 
+if [[ -x "$DEST_APP/Contents/MacOS/vellum-cli" ]]; then
+  if ln -sf "$DEST_APP/Contents/MacOS/vellum-cli" /usr/local/bin/vellum 2>/dev/null; then
+    echo "Installed CLI symlink: /usr/local/bin/vellum"
+  else
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$DEST_APP/Contents/MacOS/vellum-cli" "$HOME/.local/bin/vellum"
+    echo "Installed CLI symlink: $HOME/.local/bin/vellum"
+  fi
+fi
+
 echo "Installed: $DEST_APP"

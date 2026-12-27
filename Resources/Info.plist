@@ -6,6 +6,17 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Vellum</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.happiness.vellum.url</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>vellum</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -16,17 +27,9 @@
 			<key>LSHandlerRank</key>
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
-			<array>
-				<string>net.daringfireball.markdown</string>
-			</array>
+			<array><string>net.daringfireball.markdown</string></array>
 			<key>CFBundleTypeExtensions</key>
-			<array>
-				<string>md</string>
-				<string>markdown</string>
-				<string>mdown</string>
-				<string>mkd</string>
-				<string>mkdn</string>
-			</array>
+			<array><string>md</string><string>markdown</string><string>mdown</string><string>mkd</string><string>mkdn</string></array>
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
@@ -36,15 +39,9 @@
 			<key>LSHandlerRank</key>
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
-			<array>
-				<string>public.html</string>
-			</array>
+			<array><string>public.html</string></array>
 			<key>CFBundleTypeExtensions</key>
-			<array>
-				<string>html</string>
-				<string>htm</string>
-				<string>xhtml</string>
-			</array>
+			<array><string>html</string><string>htm</string><string>xhtml</string></array>
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
@@ -54,14 +51,9 @@
 			<key>LSHandlerRank</key>
 			<string>Default</string>
 			<key>LSItemContentTypes</key>
-			<array>
-				<string>com.happiness.vellum.mermaid</string>
-			</array>
+			<array><string>com.happiness.vellum.mermaid</string></array>
 			<key>CFBundleTypeExtensions</key>
-			<array>
-				<string>mmd</string>
-				<string>mermaid</string>
-			</array>
+			<array><string>mmd</string><string>mermaid</string></array>
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
@@ -71,17 +63,93 @@
 			<key>LSHandlerRank</key>
 			<string>Default</string>
 			<key>LSItemContentTypes</key>
-			<array>
-				<string>com.happiness.vellum.plantuml</string>
-			</array>
+			<array><string>com.happiness.vellum.plantuml</string></array>
 			<key>CFBundleTypeExtensions</key>
-			<array>
-				<string>puml</string>
-				<string>plantuml</string>
-				<string>uml</string>
-				<string>iuml</string>
-				<string>wsd</string>
-			</array>
+			<array><string>puml</string><string>plantuml</string><string>uml</string><string>iuml</string><string>wsd</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Jupyter Notebook</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>com.happiness.vellum.ipynb</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>ipynb</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>JSON / JSONL Document</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>public.json</string><string>com.happiness.vellum.jsonl</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>json</string><string>jsonl</string><string>ndjson</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Tabular Data (CSV / TSV)</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>public.comma-separated-values-text</string><string>public.tab-separated-values-text</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>csv</string><string>tsv</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Diff / Patch</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>com.happiness.vellum.diff</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>diff</string><string>patch</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>SVG Image</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>public.svg-image</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>svg</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Graphviz DOT Diagram</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array><string>com.happiness.vellum.graphviz</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>dot</string><string>gv</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>D2 Diagram</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array><string>com.happiness.vellum.d2</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>d2</string></array>
 		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
@@ -97,9 +165,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
@@ -111,68 +179,64 @@
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.plain-text</string>
-			</array>
-			<key>UTTypeDescription</key>
-			<string>Markdown Document</string>
-			<key>UTTypeIdentifier</key>
-			<string>net.daringfireball.markdown</string>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeDescription</key><string>Markdown Document</string>
+			<key>UTTypeIdentifier</key><string>net.daringfireball.markdown</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
-				<array>
-					<string>md</string>
-					<string>markdown</string>
-					<string>mdown</string>
-					<string>mkd</string>
-					<string>mkdn</string>
-				</array>
-				<key>public.mime-type</key>
-				<array>
-					<string>text/markdown</string>
-				</array>
+				<array><string>md</string><string>markdown</string><string>mdown</string><string>mkd</string><string>mkdn</string></array>
+				<key>public.mime-type</key><array><string>text/markdown</string></array>
 			</dict>
 		</dict>
 		<dict>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.plain-text</string>
-			</array>
-			<key>UTTypeDescription</key>
-			<string>Mermaid Diagram</string>
-			<key>UTTypeIdentifier</key>
-			<string>com.happiness.vellum.mermaid</string>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeDescription</key><string>Mermaid Diagram</string>
+			<key>UTTypeIdentifier</key><string>com.happiness.vellum.mermaid</string>
 			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>mmd</string>
-					<string>mermaid</string>
-				</array>
-			</dict>
+			<dict><key>public.filename-extension</key><array><string>mmd</string><string>mermaid</string></array></dict>
 		</dict>
 		<dict>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.plain-text</string>
-			</array>
-			<key>UTTypeDescription</key>
-			<string>PlantUML Diagram</string>
-			<key>UTTypeIdentifier</key>
-			<string>com.happiness.vellum.plantuml</string>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeDescription</key><string>PlantUML Diagram</string>
+			<key>UTTypeIdentifier</key><string>com.happiness.vellum.plantuml</string>
 			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>puml</string>
-					<string>plantuml</string>
-					<string>uml</string>
-					<string>iuml</string>
-					<string>wsd</string>
-				</array>
-			</dict>
+			<dict><key>public.filename-extension</key><array><string>puml</string><string>plantuml</string><string>uml</string><string>iuml</string><string>wsd</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key><array><string>public.json</string></array>
+			<key>UTTypeDescription</key><string>Jupyter Notebook</string>
+			<key>UTTypeIdentifier</key><string>com.happiness.vellum.ipynb</string>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>ipynb</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeDescription</key><string>JSON Lines</string>
+			<key>UTTypeIdentifier</key><string>com.happiness.vellum.jsonl</string>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>jsonl</string><string>ndjson</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeDescription</key><string>Unified Diff</string>
+			<key>UTTypeIdentifier</key><string>com.happiness.vellum.diff</string>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>diff</string><string>patch</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeDescription</key><string>Graphviz DOT Diagram</string>
+			<key>UTTypeIdentifier</key><string>com.happiness.vellum.graphviz</string>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>dot</string><string>gv</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeDescription</key><string>D2 Diagram</string>
+			<key>UTTypeIdentifier</key><string>com.happiness.vellum.d2</string>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>d2</string></array></dict>
 		</dict>
 	</array>
 </dict>

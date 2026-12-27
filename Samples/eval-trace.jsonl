@@ -1,0 +1,4 @@
+{"role":"system","content":"You are a concise research assistant."}
+{"role":"user","content":"Summarize why **Vellum** keeps diagram caching on disk."}
+{"role":"assistant","thinking":"Check PlantUML JVM startup latency and SHA-256 keying.","content":"Disk caching avoids spawning a JVM on every relaunch. Each diagram is keyed by `engine | theme | source`.","tool_calls":[{"name":"read_file","arguments":{"path":"Sources/Rendering/DiagramCache.swift"}}]}
+{"role":"tool","content":"DiagramCache reads/writes SHA-256 keyed SVG files atomically."}

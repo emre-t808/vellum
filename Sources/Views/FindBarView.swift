@@ -18,6 +18,20 @@ struct FindBarView: View {
         .onSubmit {
           document.triggerFindNext()
         }
+        .onChange(of: document.findQuery) { _, newValue in
+          if newValue.isEmpty {
+            document.clearFindHighlights()
+          } else {
+            document.triggerFindNext()
+          }
+        }
+
+      if !document.findQuery.isEmpty {
+        Text("\(document.findMatchCurrent) / \(document.findMatchTotal)")
+          .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+          .foregroundStyle(document.findMatchTotal > 0 ? Color.secondary : Color.orange)
+          .frame(minWidth: 38, alignment: .trailing)
+      }
 
       Button {
         document.triggerFindPrevious()
@@ -26,7 +40,7 @@ struct FindBarView: View {
           .font(.system(size: 11, weight: .medium))
       }
       .buttonStyle(.borderless)
-      .help("Previous Match")
+      .help("Previous Match (⇧Return)")
 
       Button {
         document.triggerFindNext()
@@ -35,7 +49,7 @@ struct FindBarView: View {
           .font(.system(size: 11, weight: .medium))
       }
       .buttonStyle(.borderless)
-      .help("Next Match")
+      .help("Next Match (Return)")
 
       Divider()
         .frame(height: 14)

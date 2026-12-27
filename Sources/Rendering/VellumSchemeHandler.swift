@@ -8,7 +8,12 @@ final class VellumSchemeHandler: NSObject, WKURLSchemeHandler {
   static let host = "local"
   static let renderPath = "/__doc__/__render__.html"
 
-  var documentDirectory: URL?
+  var documentDirectory: URL? {
+    didSet {
+      allowedRootDirectory = documentDirectory.map { Self.findAllowedRoot(startingAt: $0) }
+    }
+  }
+  private(set) var allowedRootDirectory: URL?
   var renderedHTMLProvider: (() -> Data?)?
 
   private var activeTasks: Set<ObjectIdentifier> = []
@@ -60,16 +65,41 @@ final class VellumSchemeHandler: NSObject, WKURLSchemeHandler {
     activeTasks.remove(ObjectIdentifier(urlSchemeTask as AnyObject))
   }
 
+  nonisolated static func isPathAllowed(_ candidate: URL, inside root: URL) -> Bool {
+    let resolvedRoot = root.standardizedFileURL.resolvingSymlinksInPath()
+    let resolvedCandidate = candidate.standardizedFileURL.resolvingSymlinksInPath()
+    let rootPrefix = resolvedRoot.path.hasSuffix("/") ? resolvedRoot.path : resolvedRoot.path + "/"
+    return resolvedCandidate.path == resolvedRoot.path || resolvedCandidate.path.hasPrefix(rootPrefix)
+  }
+
+  nonisolated static func findAllowedRoot(startingAt directory: URL) -> URL {
+    let fm = FileManager.default
+    var current = directory.standardizedFileURL
+    let rootPath = "/"
+    var depth = 0
+    while depth < 12 && current.path != rootPath {
+      let gitDir = current.appendingPathComponent(".git")
+      if fm.fileExists(atPath: gitDir.path) {
+        return current
+      }
+      let parent = current.deletingLastPathComponent().standardizedFileURL
+      if parent == current { break }
+      current = parent
+      depth += 1
+    }
+    return directory.standardizedFileURL
+  }
+
   private func serveAppAsset(relativePath: String, url: URL, task: WKURLSchemeTask, taskID: ObjectIdentifier) {
     guard let webRoot = Bundle.main.resourceURL?.appendingPathComponent("Web", isDirectory: true).standardizedFileURL else {
       fail(task, taskID: taskID, status: 404, message: "Web bundle missing")
       return
     }
 
+    let webRootDir = URL(fileURLWithPath: webRoot.path, isDirectory: true)
     let decoded = relativePath.removingPercentEncoding ?? relativePath
-    let candidate = webRoot.appendingPathComponent(decoded).standardizedFileURL
-    let rootPrefix = webRoot.path.hasSuffix("/") ? webRoot.path : webRoot.path + "/"
-    guard candidate.path.hasPrefix(rootPrefix) else {
+    let candidate = URL(fileURLWithPath: decoded, relativeTo: webRootDir).standardizedFileURL
+    guard Self.isPathAllowed(candidate, inside: webRootDir) else {
       fail(task, taskID: taskID, status: 403, message: "Forbidden")
       return
     }
@@ -83,8 +113,16 @@ final class VellumSchemeHandler: NSObject, WKURLSchemeHandler {
       return
     }
 
+    let docRootDir = URL(fileURLWithPath: docDir.path, isDirectory: true)
+    let allowedRoot = allowedRootDirectory ?? docRootDir
     let decoded = relativePath.removingPercentEncoding ?? relativePath
-    let candidate = URL(fileURLWithPath: decoded, relativeTo: docDir).standardizedFileURL
+    let candidate = URL(fileURLWithPath: decoded, relativeTo: docRootDir).standardizedFileURL
+
+    guard Self.isPathAllowed(candidate, inside: allowedRoot) else {
+      fail(task, taskID: taskID, status: 403, message: "Forbidden: outside document root")
+      return
+    }
+
     serveFile(candidate, url: url, task: task, taskID: taskID)
   }
 
@@ -157,7 +195,7 @@ final class VellumSchemeHandler: NSObject, WKURLSchemeHandler {
     case "css": "text/css; charset=utf-8"
     case "html", "htm": "text/html; charset=utf-8"
     case "svg": "image/svg+xml"
-    case "json": "application/json; charset=utf-8"
+    case "json", "jsonl", "ndjson": "application/json; charset=utf-8"
     case "md", "markdown": "text/markdown; charset=utf-8"
     case "png": "image/png"
     case "jpg", "jpeg": "image/jpeg"

@@ -76,6 +76,21 @@ enum RuntimeLocator {
     return nil
   }
 
+  static func findD2Executable() -> URL? {
+    let fm = FileManager.default
+    let home = fm.homeDirectoryForCurrentUser.path
+    let candidates = [
+      "/opt/homebrew/bin/d2",
+      "/usr/local/bin/d2",
+      "\(home)/.local/bin/d2",
+      "/usr/bin/d2",
+    ]
+    for path in candidates where fm.isExecutableFile(atPath: path) {
+      return URL(fileURLWithPath: path)
+    }
+    return nil
+  }
+
   private static func runAndTrim(_ executable: String) -> String? {
     guard FileManager.default.isExecutableFile(atPath: executable) else { return nil }
     let process = Process()

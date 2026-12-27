@@ -18,6 +18,9 @@ targets:
     platform: macOS
     sources:
       - path: Sources
+        excludes:
+          - QuickLook/PreviewProvider.swift
+          - CLI/**
       - path: Resources/Assets.xcassets
         buildPhase: resources
       - path: Resources/Web
@@ -29,6 +32,21 @@ targets:
       - path: Samples
         type: folder
         buildPhase: resources
+    dependencies:
+      - target: VellumQuickLook
+        embed: true
+      - target: vellum-cli
+        embed: false
+    postBuildScripts:
+      - name: Embed vellum-cli
+        script: |
+          if [ -f "${BUILT_PRODUCTS_DIR}/vellum-cli" ]; then
+            mkdir -p "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS"
+            cp "${BUILT_PRODUCTS_DIR}/vellum-cli" "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
+            chmod +x "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
+            codesign --force --sign - "${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/vellum-cli"
+          fi
+        basedOnDependencyAnalysis: false
     settings:
       base:
         INFOPLIST_FILE: Resources/Info.plist
@@ -38,6 +56,34 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         COMBINE_HIDPI_IMAGES: "YES"
         ENABLE_HARDENED_RUNTIME: "NO"
+  VellumQuickLook:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Sources/QuickLook/PreviewProvider.swift
+      - path: Sources/QuickLook/QuickLookHTMLBuilder.swift
+      - path: Sources/Models/DocumentKind.swift
+    settings:
+      base:
+        INFOPLIST_FILE: Resources/QuickLook/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        PRODUCT_NAME: VellumQuickLook
+        PRODUCT_BUNDLE_IDENTIFIER: com.happiness.vellum.quicklook
+        CODE_SIGN_ENTITLEMENTS: Resources/QuickLook/VellumQuickLook.entitlements
+        ENABLE_APP_SANDBOX: "YES"
+        ENABLE_HARDENED_RUNTIME: "NO"
+        SKIP_INSTALL: "YES"
+  vellum-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Sources/CLI/main.swift
+    settings:
+      base:
+        PRODUCT_NAME: vellum-cli
+        PRODUCT_BUNDLE_IDENTIFIER: com.happiness.vellum.cli
+        ENABLE_HARDENED_RUNTIME: "NO"
+        SKIP_INSTALL: "YES"
   VellumTests:
     type: bundle.unit-test
     platform: macOS

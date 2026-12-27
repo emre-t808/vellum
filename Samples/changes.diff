@@ -1,0 +1,13 @@
+diff --git a/Sources/Rendering/VellumSchemeHandler.swift b/Sources/Rendering/VellumSchemeHandler.swift
+index 1111111..2222222 100644
+--- a/Sources/Rendering/VellumSchemeHandler.swift
++++ b/Sources/Rendering/VellumSchemeHandler.swift
+@@ -80,4 +80,9 @@ final class VellumSchemeHandler: NSObject, WKURLSchemeHandler {
+     let decoded = relativePath.removingPercentEncoding ?? relativePath
+     let candidate = URL(fileURLWithPath: decoded, relativeTo: docDir).standardizedFileURL
++    guard Self.isPathAllowed(candidate, inside: allowedRoot) else {
++      fail(task, taskID: taskID, status: 403, message: "Forbidden")
++      return
++    }
+     serveFile(candidate, url: url, task: task, taskID: taskID)
+   }

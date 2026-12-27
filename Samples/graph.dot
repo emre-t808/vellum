@@ -1,0 +1,15 @@
+digraph Architecture {
+  rankdir=LR;
+  node [shape=box, style=rounded];
+
+  Input [label="Local File / Clipboard / CLI"];
+  Detect [label="DocumentKind.detect()"];
+  Cache [label="SHA-256 Disk Cache"];
+  Web [label="Offline WKWebView"];
+  QL [label="Quick Look Extension"];
+
+  Input -> Detect;
+  Detect -> Cache;
+  Cache -> Web;
+  Detect -> QL;
+}

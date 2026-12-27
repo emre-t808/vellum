@@ -1,16 +1,16 @@
 ---
 title: Vellum Showcase
 author: Vellum
-version: "1.0"
-formats: MD · HTML · Mermaid · UML
+version: "2.0"
+formats: MD · Math · Mermaid · UML · DOT · Data
 ---
 
 # Vellum Rendering Showcase
 
-A single, calm macOS reader for **Markdown**, **HTML**, **Mermaid**, and **PlantUML / UML** — rendered 100% locally and offline.
+A single, calm macOS reader for **Markdown**, **LaTeX**, **HTML**, **Mermaid**, **PlantUML**, **Graphviz**, **notebooks**, and **data files** — rendered 100% locally and offline.
 
 > [!TIP]
-> Hover over any code block or diagram card to reveal zoom, expand, copy, and lightbox controls. Press `⌘⇧T` to cycle Light, Dark, and System themes live.
+> Hover over any code block or diagram card to reveal zoom, expand, copy, PNG export, and lightbox controls. Press `⌘⇧T` to cycle **System**, **Light**, **Paper**, and **Dark** themes live.
 
 ## Typography & Tables
 
@@ -115,6 +115,29 @@ DocumentModel ..> VellumSchemeHandler : serves assets
 ```
 
 ---
+
+## Math & Active Recall
+
+Inline math like $E = mc^2$ and scaled dot-product attention render natively offline with **KaTeX** — click any equation to copy raw LaTeX:
+
+$$
+\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
+$$
+
+> [!TIP]
+> Press `⌘⇧L` for **Study / Recall Mode** to mask cloze cards like: Vellum persists rendered SVGs using a {{c1::SHA-256 disk cache}} under the macOS caches directory. Press `⌘⇧P` to launch **Presentation Mode**!
+
+## Embedded Graphviz DOT
+
+```dot
+digraph Vellum {
+  rankdir=LR;
+  node [shape=box, style=rounded];
+  File -> Detect -> Renderer;
+  Renderer -> Reader;
+  Renderer -> QuickLook;
+}
+```
 
 > [!NOTE]
 > Relative links to sibling `.md`, `.html`, `.mmd`, and `.puml` files open right inside Vellum, and external `https://` links open in your default browser.

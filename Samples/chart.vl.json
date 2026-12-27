@@ -1,0 +1,21 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "description": "Cold render latency comparison (ms)",
+  "width": 520,
+  "height": 260,
+  "data": {
+    "values": [
+      {"Format": "Markdown", "ms": 18},
+      {"Format": "KaTeX", "ms": 24},
+      {"Format": "Mermaid", "ms": 62},
+      {"Format": "Graphviz", "ms": 35},
+      {"Format": "UML (cached)", "ms": 4}
+    ]
+  },
+  "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+  "encoding": {
+    "x": {"field": "Format", "type": "nominal", "axis": {"labelAngle": 0}},
+    "y": {"field": "ms", "type": "quantitative", "title": "Render Time (ms)"},
+    "color": {"field": "Format", "type": "nominal", "legend": null}
+  }
+}

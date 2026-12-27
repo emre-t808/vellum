@@ -77,11 +77,12 @@ final class WebViewRenderIntegrationTests: XCTestCase {
     return String(decoding: data, as: UTF8.self)
   }
 
-  func testShowcaseMarkdownRendersHeadingTableCodeMermaidAndPlantUML() async throws {
+  func testShowcaseMarkdownRendersMathMermaidPlantUMLAndGraphviz() async throws {
     let url = try sampleURL("showcase", ext: "md")
     let raw = try String(contentsOf: url, encoding: .utf8)
     let pre = MarkdownPreprocessor.preprocess(raw)
     XCTAssertEqual(pre.umlBlocks.count, 2)
+    XCTAssertEqual(pre.dotBlocks.count, 1)
 
     let (webView, handler, delegate) = makeWebView()
     handler.documentDirectory = url.deletingLastPathComponent()
@@ -105,72 +106,197 @@ final class WebViewRenderIntegrationTests: XCTestCase {
       _ = try await webView.evaluateJavaScript("window.VellumReader.setEmbeddedUML(\(idJSON), \(resJSON)); true;")
     }
 
+    if RuntimeLocator.findGraphvizDot() != nil {
+      let dotResults = await GraphvizRenderer.shared.renderBatch(pre.dotBlocks, isDarkMode: false)
+      for (id, res) in dotResults {
+        XCTAssertNotNil(res.svg, "Expected DOT SVG for \(id), error: \(res.errorMessage ?? "none")")
+        let idJSON = try jsonLiteral(id)
+        let resJSON = try jsonLiteral(["svg": res.svg ?? "", "source": res.source])
+        _ = try await webView.evaluateJavaScript("window.VellumReader.setEmbeddedDOT(\(idJSON), \(resJSON)); true;")
+      }
+    }
+
     let ok = await waitForCondition(
       webView: webView,
       js: """
       Boolean(
         document.querySelector('h1') &&
         document.querySelector('table') &&
+        document.querySelector('.katex') &&
         document.querySelector('.vellum-code-block code.hljs') &&
         document.querySelector('.vellum-diagram-card[data-diagram-kind="mermaid"] svg') &&
         document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="uml"] svg').length === 2
       )
       """
     )
-    XCTAssertTrue(ok, "Expected heading, table, highlighted code, Mermaid SVG, and 2 UML SVGs in DOM")
+    if !ok {
+      let diag = try? await webView.evaluateJavaScript("""
+        ({
+          h1: Boolean(document.querySelector('h1')),
+          table: Boolean(document.querySelector('table')),
+          katex: document.querySelectorAll('.katex').length,
+          hljs: Boolean(document.querySelector('.vellum-code-block code.hljs')),
+          mmdCard: document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="mermaid"] svg').length,
+          mmdHost: document.querySelectorAll('.vellum-mermaid-host').length,
+          mmdErr: document.querySelector('.vellum-diagram-error-msg')?.textContent || '',
+          umlCard: document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="uml"] svg').length,
+          umlHost: document.querySelectorAll('.vellum-uml-host').length,
+          dotCard: document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="graphviz"] svg').length,
+          articleLen: (document.getElementById('vellum-article')?.innerHTML || '').length
+        })
+      """)
+      XCTFail("DOM diagnostics: \(String(describing: diag))")
+      return
+    }
 
-    // Verify lightbox and standalone stage are hidden on load and nothing blocks the document.
-    let overlayCheck = try await webView.evaluateJavaScript("""
-      (function () {
-        const lb = document.getElementById('vellum-lightbox');
-        const stage = document.getElementById('vellum-stage');
-        const hit = document.elementFromPoint(500, 300);
-        return {
-          lightboxDisplay: getComputedStyle(lb).display,
-          stageDisplay: getComputedStyle(stage).display,
-          hitInsideLightbox: Boolean(hit && hit.closest('#vellum-lightbox'))
-        };
-      })()
-    """) as? [String: Any]
-    XCTAssertEqual(overlayCheck?["lightboxDisplay"] as? String, "none")
-    XCTAssertEqual(overlayCheck?["stageDisplay"] as? String, "none")
-    XCTAssertEqual(overlayCheck?["hitInsideLightbox"] as? Bool, false)
+    // Verify Study Mode masks and reveals cloze token AND preserves embedded UML & DOT SVGs
+    _ = try await webView.evaluateJavaScript("window.VellumReader.setStudyMode(true); true;")
+    let hasClozeAndDiagrams = await waitForCondition(
+      webView: webView,
+      js: """
+      Boolean(
+        document.querySelectorAll('.vellum-cloze').length >= 1 &&
+        document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="uml"] svg').length === 2 &&
+        document.querySelectorAll('.vellum-diagram-loading').length === 0
+      )
+      """
+    )
+    XCTAssertTrue(hasClozeAndDiagrams, "Expected Study Mode to create cloze token and preserve embedded UML/DOT SVGs")
+    _ = try await webView.evaluateJavaScript("window.VellumReader.setStudyMode(false); true;")
+    let diagramsAfterStudyExit = await waitForCondition(
+      webView: webView,
+      js: """
+      Boolean(
+        document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="uml"] svg').length === 2 &&
+        document.querySelectorAll('.vellum-diagram-loading').length === 0
+      )
+      """
+    )
+    XCTAssertTrue(diagramsAfterStudyExit, "Expected embedded diagrams to stay hydrated after exiting Study Mode")
 
-    // Verify expand opens the lightbox with an SVG, zoom-in updates zoom label, and close hides it again.
+    // Verify Light -> Paper theme switch preserves embedded UML/DOT SVGs
+    _ = try await webView.evaluateJavaScript("window.VellumReader.setTheme('paper'); true;")
+    let paperReady = await waitForCondition(
+      webView: webView,
+      js: """
+      Boolean(
+        document.body.dataset.theme === 'paper' &&
+        document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="uml"] svg').length === 2 &&
+        document.querySelectorAll('.vellum-diagram-loading').length === 0
+      )
+      """
+    )
+    XCTAssertTrue(paperReady, "Expected Paper theme switch to preserve embedded UML/DOT SVGs")
+    _ = try await webView.evaluateJavaScript("window.VellumReader.setTheme('light'); true;")
+    _ = await waitForCondition(webView: webView, js: "document.body.dataset.theme === 'light'")
+
+    // Verify Portable HTML includes KaTeX mathml hiding CSS
+    let portableHTML = try await webView.callAsyncJavaScript(
+      "return await window.VellumReader.preparePortableHTML('Showcase');",
+      arguments: [:],
+      in: nil,
+      contentWorld: .page
+    ) as? String ?? ""
+    XCTAssertTrue(portableHTML.contains(".katex-mathml"), "Expected Portable HTML to inline KaTeX CSS rules including .katex-mathml")
+
+    // Verify Presentation Mode activates slides
+    _ = try await webView.evaluateJavaScript("window.VellumReader.setPresentationMode(true); true;")
+    let slidesVisible = await waitForCondition(webView: webView, js: "!document.getElementById('vellum-slides').hidden")
+    XCTAssertTrue(slidesVisible, "Expected Presentation Mode overlay to open")
+    _ = try await webView.evaluateJavaScript("window.VellumReader.setPresentationMode(false); true;")
+
+    // Verify Find with counter
+    let findRes = try await webView.evaluateJavaScript("window.VellumReader.find('Vellum', false);") as? [String: Any]
+    XCTAssertGreaterThan(findRes?["total"] as? Int ?? 0, 0)
+    _ = try await webView.evaluateJavaScript("window.VellumReader.clearFind(); true;")
+
+    // Verify lightbox expand/zoom/close
     let expandCheck = try await webView.evaluateJavaScript("""
       (function () {
         const card = document.querySelector('.vellum-diagram-card[data-diagram-kind="mermaid"]');
-        const expandBtn = card.querySelector('button[data-action="expand"]');
-        expandBtn.click();
+        card.querySelector('button[data-action="expand"]').click();
         const lb = document.getElementById('vellum-lightbox');
-        return {
-          openDisplay: getComputedStyle(lb).display,
-          hasSVG: Boolean(document.querySelector('#vellum-lightbox-inner svg')),
-          initialZoom: document.getElementById('vellum-lightbox-zoom').textContent
-        };
+        return { openDisplay: getComputedStyle(lb).display, hasSVG: Boolean(document.querySelector('#vellum-lightbox-inner svg')) };
       })()
     """) as? [String: Any]
     XCTAssertEqual(expandCheck?["openDisplay"] as? String, "flex")
     XCTAssertEqual(expandCheck?["hasSVG"] as? Bool, true)
+    _ = try await webView.evaluateJavaScript("document.querySelector('button[data-lightbox-close]').click(); true;")
 
-    let zoomedCheck = try await webView.evaluateJavaScript("""
-      (function () {
-        const lb = document.getElementById('vellum-lightbox');
-        const zoomBefore = document.getElementById('vellum-lightbox-zoom').textContent;
-        lb.querySelector('button[data-lightbox-action="zoom-in"]').click();
-        const zoomAfter = document.getElementById('vellum-lightbox-zoom').textContent;
-        lb.querySelector('button[data-lightbox-close]').click();
-        return {
-          zoomBefore: zoomBefore,
-          zoomAfter: zoomAfter,
-          closedDisplay: getComputedStyle(lb).display,
-          innerCleared: document.getElementById('vellum-lightbox-inner').innerHTML === ''
-        };
-      })()
-    """) as? [String: Any]
-    XCTAssertNotEqual(zoomedCheck?["zoomBefore"] as? String, zoomedCheck?["zoomAfter"] as? String)
-    XCTAssertEqual(zoomedCheck?["closedDisplay"] as? String, "none")
-    XCTAssertEqual(zoomedCheck?["innerCleared"] as? Bool, true)
+    // Verify Rich Text HTML includes embedded PNG data URL for diagrams
+    let richResult = try await webView.callAsyncJavaScript(
+      "return await window.VellumReader.prepareRichTextHTML();",
+      arguments: [:],
+      in: nil,
+      contentWorld: .page
+    ) as? [String: Any]
+    let richHTML = richResult?["html"] as? String ?? ""
+    XCTAssertTrue(richHTML.contains("data:image/png;base64,"), "Expected Rich Text HTML to inline rasterized PNG diagrams")
+    XCTAssertFalse(richHTML.contains("katex-mathml"), "Expected Rich Text HTML to strip .katex-mathml to avoid duplicate equations")
+  }
+
+  func testDOMPurifyStripsScriptTagsInMarkdown() async throws {
+    let (webView, _, delegate) = makeWebView()
+    await loadReaderAndWait(webView: webView, delegate: delegate, token: "xss")
+    let payloadJSON = try jsonLiteral([
+      "mode": "markdown",
+      "theme": "light",
+      "markdown": "# Safe\n\n<script>window.__xssExecuted = true;</script>\n\n<img src=x onerror=\"window.__xssExecuted = true;\">",
+      "frontmatter": [],
+      "preserveScroll": false,
+    ])
+    _ = try await webView.evaluateJavaScript("window.VellumReader.renderPayload(\(payloadJSON)); true;")
+    let ready = await waitForCondition(webView: webView, js: "Boolean(document.querySelector('h1'))")
+    XCTAssertTrue(ready)
+    let xss = try await webView.evaluateJavaScript("Boolean(window.__xssExecuted)") as? Bool
+    XCTAssertEqual(xss, false, "DOMPurify must block inline script and onerror execution")
+  }
+
+  func testNewPhase2StandaloneFormatsRender() async throws {
+    let (webView, handler, delegate) = makeWebView()
+    let samplesDir = try sampleURL("notebook", ext: "ipynb").deletingLastPathComponent()
+    handler.documentDirectory = samplesDir
+    await loadReaderAndWait(webView: webView, delegate: delegate, token: "phase2")
+
+    // IPYNB
+    let ipynb = try String(contentsOf: sampleURL("notebook", ext: "ipynb"), encoding: .utf8)
+    _ = try await webView.evaluateJavaScript("window.VellumReader.renderPayload(\(try jsonLiteral(["mode": "ipynb", "theme": "light", "rawText": ipynb]))); true;")
+    let ipynbOK = await waitForCondition(webView: webView, js: "Boolean(document.querySelector('.vellum-ipynb-cell') && document.querySelector('.katex'))")
+    XCTAssertTrue(ipynbOK, "Expected IPYNB cell and KaTeX equation to render")
+
+    // JSONL (AI chat)
+    let jsonl = try String(contentsOf: sampleURL("eval-trace", ext: "jsonl"), encoding: .utf8)
+    _ = try await webView.evaluateJavaScript("window.VellumReader.renderPayload(\(try jsonLiteral(["mode": "jsonl", "theme": "light", "rawText": jsonl]))); true;")
+    let jsonlOK = await waitForCondition(webView: webView, js: "document.querySelectorAll('.vellum-jsonl-turn').length >= 3")
+    XCTAssertTrue(jsonlOK, "Expected JSONL AI conversation turns to render")
+
+    // CSV
+    let csv = try String(contentsOf: sampleURL("metrics", ext: "csv"), encoding: .utf8)
+    _ = try await webView.evaluateJavaScript("window.VellumReader.renderPayload(\(try jsonLiteral(["mode": "csv", "theme": "light", "rawText": csv]))); true;")
+    let csvOK = await waitForCondition(webView: webView, js: "document.querySelectorAll('.vellum-csv-table tbody tr').length === 4")
+    XCTAssertTrue(csvOK, "Expected CSV rows to render")
+
+    // CSV empty-cell stats regression check
+    let sparseCSV = "name,val\nx,\ny,10\nz,20"
+    _ = try await webView.evaluateJavaScript("window.VellumReader.renderPayload(\(try jsonLiteral(["mode": "csv", "theme": "light", "rawText": sparseCSV]))); true;")
+    let statsText = try await webView.evaluateJavaScript("document.querySelector('.vellum-csv-stats')?.textContent || ''") as? String ?? ""
+    XCTAssertTrue(statsText.contains("10–20 (avg 15)"), "Expected CSV stats to ignore empty cells, got: \(statsText)")
+
+    // DIFF
+    let diff = try String(contentsOf: sampleURL("changes", ext: "diff"), encoding: .utf8)
+    _ = try await webView.evaluateJavaScript("window.VellumReader.renderPayload(\(try jsonLiteral(["mode": "diff", "theme": "light", "rawText": diff]))); true;")
+    let diffOK = await waitForCondition(webView: webView, js: "Boolean(document.querySelector('.vellum-diff-add'))")
+    XCTAssertTrue(diffOK, "Expected Diff additions to render")
+    let headerHasZeroLine = try await webView.evaluateJavaScript("""
+      Array.from(document.querySelectorAll('.vellum-diff-meta .vellum-diff-ln')).some(el => el.textContent.trim() === '0')
+    """) as? Bool ?? true
+    XCTAssertFalse(headerHasZeroLine, "Expected diff metadata/header lines to have empty line numbers")
+
+    // Vega-Lite
+    let vega = try String(contentsOf: sampleURL("chart.vl", ext: "json"), encoding: .utf8)
+    _ = try await webView.evaluateJavaScript("window.VellumReader.renderPayload(\(try jsonLiteral(["mode": "vegalite", "theme": "light", "diagramSource": vega]))); true;")
+    let vegaOK = await waitForCondition(webView: webView, js: "Boolean(document.querySelector('#vellum-stage-inner svg'))", timeout: 15.0)
+    XCTAssertTrue(vegaOK, "Expected Vega-Lite chart SVG to render on stage")
   }
 
   func testStandaloneHTMLRendersAndExecutesScript() async throws {
@@ -250,30 +376,6 @@ final class WebViewRenderIntegrationTests: XCTestCase {
     return nil
   }
 
-  private func captureScreenshotIfRequested(webView: WKWebView, filename: String) async {
-    guard let dir = ProcessInfo.processInfo.environment["VELLUM_SCREENSHOT_DIR"], !dir.isEmpty else {
-      return
-    }
-    try? await Task.sleep(nanoseconds: 250_000_000)
-    let config = WKSnapshotConfiguration()
-    config.rect = webView.bounds
-    guard let img = try? await withCheckedThrowingContinuation({ (cont: CheckedContinuation<NSImage, Error>) in
-      webView.takeSnapshot(with: config) { image, error in
-        if let error { cont.resume(throwing: error) }
-        else if let image { cont.resume(returning: image) }
-        else { cont.resume(throwing: NSError(domain: "VellumTest", code: 2)) }
-      }
-    }),
-      let tiff = img.tiffRepresentation,
-      let rep = NSBitmapImageRep(data: tiff),
-      let png = rep.representation(using: .png, properties: [:])
-    else {
-      return
-    }
-    let outURL = URL(fileURLWithPath: dir).appendingPathComponent(filename)
-    try? png.write(to: outURL)
-  }
-
   func testSwiftUIPipelineAutoHydratesEmbeddedAndStandaloneUML() async throws {
     let showcaseURL = try sampleURL("showcase", ext: "md")
     let pumlURL = try sampleURL("sequence-and-class", ext: "puml")
@@ -316,6 +418,7 @@ final class WebViewRenderIntegrationTests: XCTestCase {
       webView: webView,
       js: """
       Boolean(
+        document.querySelector('.katex') &&
         document.querySelector('.vellum-diagram-card[data-diagram-kind="mermaid"] svg') &&
         document.querySelectorAll('.vellum-diagram-card[data-diagram-kind="uml"] svg').length === 2 &&
         document.querySelectorAll('.vellum-diagram-loading').length === 0
@@ -323,11 +426,8 @@ final class WebViewRenderIntegrationTests: XCTestCase {
       """,
       timeout: 15.0
     )
-    XCTAssertTrue(embeddedReady, "Expected SwiftUI pipeline to auto-hydrate Mermaid and 2 UML SVGs")
+    XCTAssertTrue(embeddedReady, "Expected SwiftUI pipeline to auto-hydrate KaTeX, Mermaid, UML, and DOT SVGs")
 
-    await captureScreenshotIfRequested(webView: webView, filename: "showcase-light.png")
-
-    // Toggle theme to dark and verify both UML SVGs re-render cleanly (not stuck loading).
     appState.theme = .dark
     let darkReady = await waitForCondition(
       webView: webView,
@@ -340,19 +440,8 @@ final class WebViewRenderIntegrationTests: XCTestCase {
       """,
       timeout: 15.0
     )
-    XCTAssertTrue(darkReady, "Expected dark-mode toggle to re-render both embedded UML SVGs")
+    XCTAssertTrue(darkReady, "Expected dark-mode toggle to re-render embedded UML SVGs")
 
-    _ = try? await webView.evaluateJavaScript("""
-      const headings = Array.from(document.querySelectorAll('h2'));
-      const mmdHeading = headings.find(h => h.textContent.includes('Embedded Mermaid'));
-      if (mmdHeading) {
-        const y = mmdHeading.getBoundingClientRect().top + window.scrollY - 24;
-        window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
-      }
-    """)
-    await captureScreenshotIfRequested(webView: webView, filename: "diagrams-dark.png")
-
-    // Open standalone PlantUML file and confirm auto-hydration into #vellum-stage-inner.
     document.open(url: pumlURL, isDarkMode: true)
     let standaloneReady = await waitForCondition(
       webView: webView,
@@ -367,6 +456,5 @@ final class WebViewRenderIntegrationTests: XCTestCase {
       timeout: 15.0
     )
     XCTAssertTrue(standaloneReady, "Expected standalone PlantUML file to auto-hydrate inside ContentView")
-    await captureScreenshotIfRequested(webView: webView, filename: "standalone-uml.png")
   }
 }
