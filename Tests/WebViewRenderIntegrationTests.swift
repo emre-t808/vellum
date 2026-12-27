@@ -136,27 +136,6 @@ final class WebViewRenderIntegrationTests: XCTestCase {
     XCTAssertEqual(overlayCheck?["stageDisplay"] as? String, "none")
     XCTAssertEqual(overlayCheck?["hitInsideLightbox"] as? Bool, false)
 
-    // Capture a visual snapshot to verify clean rendering with no blocking overlay.
-    let snapshotConfig = WKSnapshotConfiguration()
-    snapshotConfig.rect = webView.bounds
-    let snapshotImage: NSImage = try await withCheckedThrowingContinuation { continuation in
-      webView.takeSnapshot(with: snapshotConfig) { image, error in
-        if let error {
-          continuation.resume(throwing: error)
-        } else if let image {
-          continuation.resume(returning: image)
-        } else {
-          continuation.resume(throwing: NSError(domain: "VellumTest", code: 1))
-        }
-      }
-    }
-    if let tiff = snapshotImage.tiffRepresentation,
-      let rep = NSBitmapImageRep(data: tiff),
-      let png = rep.representation(using: .png, properties: [:])
-    {
-      try? png.write(to: URL(fileURLWithPath: "/tmp/vellum-showcase-snapshot.png"))
-    }
-
     // Verify expand opens the lightbox with an SVG, zoom-in updates zoom label, and close hides it again.
     let expandCheck = try await webView.evaluateJavaScript("""
       (function () {
@@ -271,6 +250,30 @@ final class WebViewRenderIntegrationTests: XCTestCase {
     return nil
   }
 
+  private func captureScreenshotIfRequested(webView: WKWebView, filename: String) async {
+    guard let dir = ProcessInfo.processInfo.environment["VELLUM_SCREENSHOT_DIR"], !dir.isEmpty else {
+      return
+    }
+    try? await Task.sleep(nanoseconds: 250_000_000)
+    let config = WKSnapshotConfiguration()
+    config.rect = webView.bounds
+    guard let img = try? await withCheckedThrowingContinuation({ (cont: CheckedContinuation<NSImage, Error>) in
+      webView.takeSnapshot(with: config) { image, error in
+        if let error { cont.resume(throwing: error) }
+        else if let image { cont.resume(returning: image) }
+        else { cont.resume(throwing: NSError(domain: "VellumTest", code: 2)) }
+      }
+    }),
+      let tiff = img.tiffRepresentation,
+      let rep = NSBitmapImageRep(data: tiff),
+      let png = rep.representation(using: .png, properties: [:])
+    else {
+      return
+    }
+    let outURL = URL(fileURLWithPath: dir).appendingPathComponent(filename)
+    try? png.write(to: outURL)
+  }
+
   func testSwiftUIPipelineAutoHydratesEmbeddedAndStandaloneUML() async throws {
     let showcaseURL = try sampleURL("showcase", ext: "md")
     let pumlURL = try sampleURL("sequence-and-class", ext: "puml")
@@ -285,7 +288,7 @@ final class WebViewRenderIntegrationTests: XCTestCase {
     let document = DocumentModel()
     let hostingView = NSHostingView(rootView: ContentView(document: document, appState: appState))
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 1000, height: 800),
+      contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
       styleMask: [.titled, .closable, .resizable],
       backing: .buffered,
       defer: false
@@ -322,27 +325,7 @@ final class WebViewRenderIntegrationTests: XCTestCase {
     )
     XCTAssertTrue(embeddedReady, "Expected SwiftUI pipeline to auto-hydrate Mermaid and 2 UML SVGs")
 
-    // Scroll to the first embedded UML diagram and capture snapshot for visual inspection.
-    _ = try? await webView.evaluateJavaScript("""
-      const el = document.querySelector('.vellum-diagram-card[data-diagram-kind="uml"]');
-      if (el) el.scrollIntoView({ behavior: 'instant', block: 'center' });
-    """)
-    try? await Task.sleep(nanoseconds: 250_000_000)
-    let snapConfig = WKSnapshotConfiguration()
-    snapConfig.rect = webView.bounds
-    if let img = try? await withCheckedThrowingContinuation({ (cont: CheckedContinuation<NSImage, Error>) in
-      webView.takeSnapshot(with: snapConfig) { image, error in
-        if let error { cont.resume(throwing: error) }
-        else if let image { cont.resume(returning: image) }
-        else { cont.resume(throwing: NSError(domain: "VellumTest", code: 2)) }
-      }
-    }),
-      let tiff = img.tiffRepresentation,
-      let rep = NSBitmapImageRep(data: tiff),
-      let png = rep.representation(using: .png, properties: [:])
-    {
-      try? png.write(to: URL(fileURLWithPath: "/tmp/vellum-uml-snapshot.png"))
-    }
+    await captureScreenshotIfRequested(webView: webView, filename: "showcase-light.png")
 
     // Toggle theme to dark and verify both UML SVGs re-render cleanly (not stuck loading).
     appState.theme = .dark
@@ -359,6 +342,16 @@ final class WebViewRenderIntegrationTests: XCTestCase {
     )
     XCTAssertTrue(darkReady, "Expected dark-mode toggle to re-render both embedded UML SVGs")
 
+    _ = try? await webView.evaluateJavaScript("""
+      const headings = Array.from(document.querySelectorAll('h2'));
+      const mmdHeading = headings.find(h => h.textContent.includes('Embedded Mermaid'));
+      if (mmdHeading) {
+        const y = mmdHeading.getBoundingClientRect().top + window.scrollY - 24;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+      }
+    """)
+    await captureScreenshotIfRequested(webView: webView, filename: "diagrams-dark.png")
+
     // Open standalone PlantUML file and confirm auto-hydration into #vellum-stage-inner.
     document.open(url: pumlURL, isDarkMode: true)
     let standaloneReady = await waitForCondition(
@@ -374,5 +367,6 @@ final class WebViewRenderIntegrationTests: XCTestCase {
       timeout: 15.0
     )
     XCTAssertTrue(standaloneReady, "Expected standalone PlantUML file to auto-hydrate inside ContentView")
+    await captureScreenshotIfRequested(webView: webView, filename: "standalone-uml.png")
   }
 }
