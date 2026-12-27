@@ -1,0 +1,21 @@
+flowchart TD
+  User(["User opens file"]) --> Entry{"File Extension / Sniff"}
+  Entry -->|".md / .markdown"| MD["Markdown Pipeline"]
+  Entry -->|".html / .htm"| HTML["Direct WKWebView"]
+  Entry -->|".mmd / .mermaid"| MMD["Mermaid Stage"]
+  Entry -->|".puml / .uml / .wsd"| UML["PlantUML Stage"]
+
+  subgraph Offline["100% Offline Engine"]
+    MD --> Marked["Marked + Highlight.js"]
+    MD --> EmbedMMD["Embedded Mermaid"]
+    MD --> EmbedUML["Embedded PlantUML"]
+    MMD --> PanZoom["Pan & Zoom Canvas"]
+    UML --> Cache["SHA-256 SVG Cache"] --> PanZoom
+    EmbedUML --> Cache
+  end
+
+  Marked --> Reader["Minimalist Window"]
+  EmbedMMD --> Reader
+  EmbedUML --> Reader
+  HTML --> Reader
+  PanZoom --> Reader

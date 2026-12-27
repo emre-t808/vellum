@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vellum HTML Sample</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+    body {
+      max-width: 720px;
+      margin: 48px auto;
+      padding: 0 28px;
+      line-height: 1.65;
+      color: #1d1d1f;
+      background: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { color: #ececef; background: #141416; }
+      .card { background: #1c1c1f; border-color: #2c2c30; }
+      button { background: #2c2c30; color: #ececef; border-color: #3a3a40; }
+    }
+    h1 { letter-spacing: -0.025em; margin-bottom: 0.25em; }
+    .subtitle { color: #6e6e73; margin-top: 0; }
+    .card {
+      margin-top: 24px;
+      padding: 20px 24px;
+      border-radius: 12px;
+      border: 1px solid #e5e5ea;
+      background: #f7f7f8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid #d1d1d6;
+      background: #ffffff;
+      color: #1d1d1f;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .graphic {
+      margin-top: 24px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Native HTML Rendering</h1>
+  <p class="subtitle">Local stylesheets, inline SVG, and JavaScript execute directly inside WKWebView.</p>
+
+  <div class="card">
+    <div>
+      <strong>Interactive Check</strong>
+      <div id="status" style="font-size: 13px; color: #6e6e73;">Script ready.</div>
+    </div>
+    <button id="counter-btn" type="button">Clicks: 0</button>
+  </div>
+
+  <div class="graphic">
+    <svg width="360" height="120" viewBox="0 0 360 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample node graph">
+      <line x1="60" y1="60" x2="180" y2="30" stroke="#0066cc" stroke-width="2" />
+      <line x1="180" y1="30" x2="300" y2="60" stroke="#0066cc" stroke-width="2" />
+      <line x1="60" y1="60" x2="180" y2="90" stroke="#8e8e93" stroke-width="1.5" stroke-dasharray="4 4" />
+      <line x1="180" y1="90" x2="300" y2="60" stroke="#8e8e93" stroke-width="1.5" stroke-dasharray="4 4" />
+      <circle cx="60" cy="60" r="14" fill="#1d1d1f" />
+      <circle cx="180" cy="30" r="12" fill="#0066cc" />
+      <circle cx="180" cy="90" r="12" fill="#6e6e73" />
+      <circle cx="300" cy="60" r="14" fill="#1d1d1f" />
+      <text x="60" y="64" text-anchor="middle" fill="#fff" font-size="10" font-family="ui-monospace, monospace">IN</text>
+      <text x="300" y="64" text-anchor="middle" fill="#fff" font-size="10" font-family="ui-monospace, monospace">OUT</text>
+    </svg>
+  </div>
+
+  <script>
+    (function () {
+      let count = 0;
+      const btn = document.getElementById("counter-btn");
+      const status = document.getElementById("status");
+      status.dataset.jsReady = "true";
+      status.textContent = "JavaScript executed cleanly.";
+      btn.addEventListener("click", function () {
+        count += 1;
+        btn.textContent = "Clicks: " + count;
+      });
+    })();
+  </script>
+</body>
+</html>

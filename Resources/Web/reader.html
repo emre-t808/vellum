@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="vellum://local/__doc__/" />
+  <title>Vellum</title>
+  <link id="vellum-hljs-theme" rel="stylesheet" href="vellum://local/__app__/vendor/github.min.css" />
+  <link rel="stylesheet" href="vellum://local/__app__/reader.css" />
+</head>
+<body data-theme="light" data-mode="markdown">
+  <main id="vellum-root" class="vellum-root">
+    <div id="vellum-frontmatter" class="vellum-frontmatter" hidden></div>
+    <article id="vellum-article" class="vellum-article"></article>
+    <div id="vellum-stage" class="vellum-stage" hidden>
+      <div id="vellum-stage-inner" class="vellum-stage-inner"></div>
+      <div id="vellum-stage-hud" class="vellum-stage-hud">
+        <button type="button" data-stage-action="zoom-out" title="Zoom Out">−</button>
+        <span id="vellum-stage-zoom" class="vellum-stage-zoom">100%</span>
+        <button type="button" data-stage-action="zoom-in" title="Zoom In">+</button>
+        <button type="button" data-stage-action="fit" title="Fit to Window">Fit</button>
+        <button type="button" data-stage-action="copy" title="Copy SVG">Copy</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="vellum-lightbox" class="vellum-lightbox" hidden>
+    <div class="vellum-lightbox-backdrop" data-lightbox-close></div>
+    <div class="vellum-lightbox-panel">
+      <div class="vellum-lightbox-bar">
+        <span id="vellum-lightbox-title" class="vellum-lightbox-title">Diagram</span>
+        <div class="vellum-lightbox-actions">
+          <button type="button" data-lightbox-action="zoom-out" title="Zoom Out">−</button>
+          <span id="vellum-lightbox-zoom" class="vellum-stage-zoom">100%</span>
+          <button type="button" data-lightbox-action="zoom-in" title="Zoom In">+</button>
+          <button type="button" data-lightbox-action="fit" title="Fit">Fit</button>
+          <button type="button" data-lightbox-action="copy" title="Copy SVG">Copy SVG</button>
+          <button type="button" data-lightbox-close title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <div id="vellum-lightbox-stage" class="vellum-lightbox-stage">
+        <div id="vellum-lightbox-inner" class="vellum-stage-inner"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="vellum-toast" class="vellum-toast" hidden></div>
+
+  <script src="vellum://local/__app__/vendor/marked.umd.js"></script>
+  <script src="vellum://local/__app__/vendor/highlight.min.js"></script>
+  <script src="vellum://local/__app__/vendor/mermaid.min.js"></script>
+  <script src="vellum://local/__app__/reader.js"></script>
+</body>
+</html>

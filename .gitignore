@@ -1,0 +1,7 @@
+build/
+.build/
+DerivedData/
+*.xcodeproj/
+Resources/Vendor/plantuml.jar
+Resources/Web/vendor/
+.DS_Store

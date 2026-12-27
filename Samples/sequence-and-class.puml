@@ -1,0 +1,41 @@
+@startuml
+title Vellum Rendering Architecture
+
+package "SwiftUI / AppKit" {
+  class VellumApp
+  class ContentView
+  class DocumentModel {
+    +fileURL: URL?
+    +kind: DocumentKind?
+    +tocItems: [TOCItem]
+    +open(url: URL)
+    +reload(preserveScroll: Bool)
+  }
+  class FileWatcher {
+    +watch(url: URL)
+    +stop()
+  }
+}
+
+package "Rendering Engine" {
+  class MarkdownPreprocessor {
+    +preprocess(raw: String): PreprocessedMarkdown
+  }
+  class PlantUMLRenderer <<actor>> {
+    -cache: [String: PlantUMLRenderResult]
+    +render(source: String, isDarkMode: Bool)
+    +renderBatch(blocks: [EmbeddedUMLBlock])
+  }
+  class VellumSchemeHandler {
+    +documentDirectory: URL?
+    +webView(start: WKURLSchemeTask)
+  }
+}
+
+VellumApp --> ContentView
+ContentView --> DocumentModel
+DocumentModel o-- FileWatcher
+DocumentModel --> MarkdownPreprocessor
+DocumentModel --> PlantUMLRenderer
+ContentView --> VellumSchemeHandler
+@enduml
