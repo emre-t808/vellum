@@ -141,6 +141,10 @@ xcodegen generate
 xcodebuild -project Vellum.xcodeproj -scheme Vellum -derivedDataPath build/DerivedData test
 ```
 
+## Author
+
+Built by **Emre Tuncbilek**, a people and culture leader who builds, based in London, United Kingdom. More at [emretuncbilek.com](https://emretuncbilek.com) and [LinkedIn](https://www.linkedin.com/in/emretuncbilek).
+
 ## License
 
 Released under the [MIT License](LICENSE). Copyright (c) 2026 Emre Tuncbilek.
